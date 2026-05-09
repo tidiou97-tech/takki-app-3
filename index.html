@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Takk-i — Application MVP</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy: #0B1F3A; --blue: #1155CC; --blue2: #1A6FE0;
+  --cyan: #00C2E0; --green: #00C875; --red: #E53935;
+  --white: #FFFFFF; --off: #F4F7FC; --text: #1a2a3a;
+  --muted: #5a7a9a; --border: #d0dded;
+}
+html { scroll-behavior: smooth; }
+body { font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--off); overflow-x: hidden; }
+
+/* ── ROUTER PAGES ── */
+.page { display: none; min-height: 100vh; }
+.page.active { display: block; }
+
+/* ══════════════════════════════════════
+   PAGE INSCRIPTION
+══════════════════════════════════════ */
+.auth-page {
+  background: linear-gradient(135deg, var(--navy) 0%, #0D2E5A 60%, #0B3A6E 100%);
+  min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 40px 20px; position: relative; overflow: hidden;
+}
+.auth-page::before {
+  content: ''; position: absolute; width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,194,224,0.1) 0%, transparent 70%);
+  top: -150px; right: -100px; pointer-events: none;
+}
+.auth-logo {
+  font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800;
+  color: var(--white); letter-spacing: 1px; margin-bottom: 8px; text-align: center;
+}
+.auth-logo span { color: var(--cyan); }
+.auth-tagline { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 36px; text-align: center; }
+
+.auth-card {
+  background: white; border-radius: 20px; padding: 36px 32px;
+  width: 100%; max-width: 440px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.4);
+}
+.auth-tabs { display: flex; gap: 0; margin-bottom: 28px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+.auth-tab {
+  flex: 1; padding: 11px; text-align: center; cursor: pointer;
+  font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+  background: var(--off); color: var(--muted); transition: all 0.2s; border: none;
+}
+.auth-tab.active { background: var(--navy); color: white; }
+
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-group input, .form-group select {
+  width: 100%; padding: 12px 14px; border: 1.5px solid var(--border);
+  border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 14px;
+  color: var(--text); outline: none; transition: border-color 0.2s;
+  background: white;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--blue2); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Consentement CDP */
+.consent-box {
+  background: rgba(0,194,224,0.06); border: 1px solid rgba(0,194,224,0.2);
+  border-radius: 10px; padding: 14px; margin-bottom: 16px;
+}
+.consent-box h4 { font-size: 11px; font-weight: 700; color: var(--blue2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+.consent-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.consent-item:last-child { margin-bottom: 0; }
+.consent-item input[type="checkbox"] { margin-top: 2px; flex-shrink: 0; accent-color: var(--blue2); width: 15px; height: 15px; }
+.consent-item label { font-size: 11px; color: var(--muted); line-height: 1.5; cursor: pointer; }
+.consent-item label a { color: var(--blue2); }
+
+.btn-submit {
+  width: 100%; padding: 14px; background: var(--green); color: var(--navy);
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 15px;
+  border: none; border-radius: 10px; cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 20px rgba(0,200,117,0.35);
+}
+.btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,200,117,0.45); }
+.btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+.auth-msg { text-align: center; font-size: 13px; margin-top: 12px; min-height: 20px; }
+.auth-msg.error { color: var(--red); }
+.auth-msg.success { color: var(--green); }
+
+/* ══════════════════════════════════════
+   DASHBOARD
+══════════════════════════════════════ */
+.dashboard-page { background: var(--off); min-height: 100vh; }
+
+.dash-nav {
+  background: var(--navy); padding: 0 5%; height: 62px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.dash-nav-logo { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: white; }
+.dash-nav-logo span { color: var(--cyan); }
+.dash-nav-right { display: flex; align-items: center; gap: 16px; }
+.dash-nav-user { font-size: 13px; color: rgba(255,255,255,0.6); }
+.btn-logout {
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.7); font-size: 12px; font-weight: 600;
+  padding: 7px 14px; border-radius: 7px; cursor: pointer; font-family: 'Syne', sans-serif;
+  transition: background 0.2s;
+}
+.btn-logout:hover { background: rgba(255,255,255,0.15); }
+
+.dash-content { max-width: 1100px; margin: 0 auto; padding: 36px 20px; }
+.dash-greeting { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+.dash-sub { font-size: 14px; color: var(--muted); margin-bottom: 32px; }
+
+.dash-grid { display: grid; grid-template-columns: 340px 1fr; gap: 24px; }
+
+/* QR Card */
+.qr-card {
+  background: var(--navy); border-radius: 20px; padding: 28px 24px;
+  text-align: center; position: relative; overflow: hidden;
+}
+.qr-card::before {
+  content: ''; position: absolute; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,194,224,0.1) 0%, transparent 70%);
+  top: -60px; right: -60px;
+}
+.qr-status-dot {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(0,200,117,0.15); border: 1px solid rgba(0,200,117,0.3);
+  color: var(--green); font-size: 11px; font-weight: 600;
+  padding: 4px 12px; border-radius: 20px; margin-bottom: 20px;
+}
+.qr-status-dot::before { content: '●'; font-size: 8px; animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.qr-code-wrap {
+  background: white; border-radius: 14px; padding: 16px;
+  display: inline-block; margin-bottom: 16px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+#qr-canvas { display: block; }
+.qr-id { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: var(--cyan); letter-spacing: 3px; margin-bottom: 4px; }
+.qr-url { font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 20px; }
+
+.qr-actions { display: flex; gap: 10px; justify-content: center; }
+.btn-qr {
+  flex: 1; padding: 10px; border-radius: 8px; font-family: 'Syne', sans-serif;
+  font-size: 12px; font-weight: 700; cursor: pointer; border: none; transition: all 0.2s;
+}
+.btn-qr.download { background: var(--blue); color: white; }
+.btn-qr.download:hover { background: var(--blue2); }
+.btn-qr.toggle-off { background: rgba(229,57,53,0.15); color: var(--red); border: 1px solid rgba(229,57,53,0.3); }
+.btn-qr.toggle-off:hover { background: rgba(229,57,53,0.25); }
+.btn-qr.toggle-on { background: rgba(0,200,117,0.15); color: var(--green); border: 1px solid rgba(0,200,117,0.3); }
+.btn-qr.toggle-on:hover { background: rgba(0,200,117,0.25); }
+
+/* Cards droite */
+.dash-right { display: flex; flex-direction: column; gap: 20px; }
+
+.dash-card {
+  background: white; border-radius: 16px; padding: 24px;
+  border: 1px solid var(--border);
+}
+.dash-card-title {
+  font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 800;
+  color: var(--navy); margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+}
+.dash-card-title span { font-size: 18px; }
+
+/* Fiche médicale */
+.medical-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.med-field { display: flex; flex-direction: column; gap: 4px; }
+.med-field label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.med-field input, .med-field select, .med-field textarea {
+  padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+  outline: none; transition: border-color 0.2s; background: var(--off);
+}
+.med-field input:focus, .med-field select:focus, .med-field textarea:focus { border-color: var(--blue2); background: white; }
+.med-field textarea { resize: vertical; min-height: 70px; }
+.med-field.full { grid-column: 1 / -1; }
+.med-blood { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--red); }
+
+.btn-save {
+  background: var(--blue); color: white; font-family: 'Syne', sans-serif;
+  font-weight: 700; font-size: 13px; padding: 11px 24px; border-radius: 8px;
+  border: none; cursor: pointer; transition: all 0.2s; margin-top: 14px;
+}
+.btn-save:hover { background: var(--blue2); }
+
+/* Profil complétion */
+.completion-bar-wrap { margin-bottom: 14px; }
+.completion-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.completion-pct { font-weight: 700; color: var(--navy); }
+.completion-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.completion-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--blue), var(--cyan)); transition: width 0.8s ease; }
+
+/* Scan history */
+.scan-list { display: flex; flex-direction: column; gap: 8px; }
+.scan-item-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  background: var(--off); border-radius: 10px; border: 1px solid var(--border);
+}
+.scan-dot-type { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.scan-dot-type.med { background: var(--blue); }
+.scan-dot-type.urg { background: var(--red); }
+.scan-dot-type.pub { background: var(--muted); }
+.scan-info-txt { flex: 1; }
+.scan-info-txt strong { font-size: 13px; color: var(--navy); font-family: 'Syne', sans-serif; display: block; }
+.scan-info-txt span { font-size: 11px; color: var(--muted); }
+.scan-badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+.scan-badge.med { background: rgba(17,85,204,0.1); color: var(--blue); }
+.scan-badge.urg { background: rgba(229,57,53,0.1); color: var(--red); }
+
+/* ══════════════════════════════════════
+   PAGE URGENCE PUBLIQUE
+══════════════════════════════════════ */
+.urgence-page {
+  background: #0a0a0a; min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; padding: 0;
+}
+.urg-header {
+  width: 100%; background: var(--red); padding: 16px 20px; text-align: center;
+}
+.urg-header-txt {
+  font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 800;
+  color: white; letter-spacing: 2px;
+}
+.urg-card {
+  width: 100%; max-width: 420px; margin: 0 auto;
+  background: #111; min-height: calc(100vh - 56px);
+  padding: 24px 20px;
+}
+.urg-profile { text-align: center; margin-bottom: 24px; }
+.urg-avatar {
+  width: 72px; height: 72px; border-radius: 50%; background: var(--red);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; color: white;
+  margin: 0 auto 12px; border: 3px solid rgba(229,57,53,0.4);
+}
+.urg-name { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: white; margin-bottom: 4px; }
+.urg-id { font-size: 11px; color: rgba(255,255,255,0.3); letter-spacing: 1px; }
+
+.urg-blood-block {
+  background: rgba(229,57,53,0.12); border: 2px solid rgba(229,57,53,0.4);
+  border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 16px;
+}
+.urg-blood-lbl { font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.urg-blood-val { font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800; color: var(--red); line-height: 1; }
+
+.urg-section { margin-bottom: 14px; }
+.urg-section-title { font-size: 10px; color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.urg-info-block {
+  background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px; padding: 14px;
+}
+.urg-info-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #222; }
+.urg-info-row:last-child { border-bottom: none; padding-bottom: 0; }
+.urg-info-label { font-size: 11px; color: rgba(255,255,255,0.35); min-width: 80px; }
+.urg-info-val { font-size: 13px; color: white; font-weight: 500; }
+.urg-info-val.critical { color: #FFB800; font-weight: 700; }
+
+.urg-contacts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.urg-contact-btn {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border-radius: 12px; text-decoration: none; cursor: pointer; border: none;
+  width: 100%; font-family: 'DM Sans', sans-serif;
+  transition: transform 0.15s, opacity 0.2s;
+}
+.urg-contact-btn:hover { transform: scale(1.02); opacity: 0.9; }
+.urg-contact-btn.family { background: rgba(0,200,117,0.15); border: 1px solid rgba(0,200,117,0.3); }
+.urg-contact-btn.samu { background: rgba(229,57,53,0.15); border: 1px solid rgba(229,57,53,0.3); }
+.urg-contact-icon { font-size: 22px; }
+.urg-contact-info { text-align: left; }
+.urg-contact-name { font-size: 13px; font-weight: 700; color: white; display: block; }
+.urg-contact-num { font-size: 12px; color: rgba(255,255,255,0.5); display: block; }
+
+.urg-footer {
+  text-align: center; padding: 20px;
+  font-size: 11px; color: rgba(255,255,255,0.15);
+}
+.urg-footer span { color: var(--cyan); }
+
+/* ══════════════════════════════════════
+   PAGE FICHE INACTIVE
+══════════════════════════════════════ */
+.inactive-page {
+  background: #0a0a0a; min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; flex-direction: column; padding: 40px 20px; text-align: center;
+}
+.inactive-icon { font-size: 64px; margin-bottom: 20px; opacity: 0.4; }
+.inactive-title { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: white; margin-bottom: 8px; }
+.inactive-sub { font-size: 14px; color: rgba(255,255,255,0.4); }
+
+/* ══════════════════════════════════════
+   MODAL CGU
+══════════════════════════════════════ */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: white; border-radius: 16px; padding: 28px; max-width: 500px; width: 100%;
+  max-height: 80vh; overflow-y: auto;
+}
+.modal-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: var(--navy); margin-bottom: 14px; }
+.modal-body { font-size: 13px; color: var(--muted); line-height: 1.7; }
+.modal-body h4 { color: var(--navy); margin: 14px 0 6px; font-size: 13px; }
+.btn-modal-close {
+  margin-top: 20px; width: 100%; padding: 12px; background: var(--navy); color: white;
+  border: none; border-radius: 8px; font-family: 'Syne', sans-serif; font-weight: 700;
+  font-size: 13px; cursor: pointer;
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px; z-index: 999;
+  background: var(--navy); color: white; padding: 14px 20px; border-radius: 12px;
+  font-size: 13px; font-weight: 500; box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  transform: translateY(100px); opacity: 0; transition: all 0.3s ease;
+  display: flex; align-items: center; gap: 10px; max-width: 320px;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-left: 4px solid var(--green); }
+.toast.error { border-left: 4px solid var(--red); }
+
+/* Loader */
+.loader {
+  display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media (max-width: 700px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .medical-grid { grid-template-columns: 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── PAGE INSCRIPTION / CONNEXION ── -->
+<div class="page active" id="page-auth">
+  <div class="auth-page">
+    <div class="auth-logo">Takk<span>-i</span></div>
+    <p class="auth-tagline">Votre identité médicale d'urgence</p>
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab('signup')">Créer un compte</button>
+        <button class="auth-tab" onclick="switchTab('login')">Se connecter</button>
+      </div>
+
+      <!-- INSCRIPTION -->
+      <div id="form-signup">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Prénom *</label>
+            <input type="text" id="s-prenom" placeholder="Aminata">
+          </div>
+          <div class="form-group">
+            <label>Nom *</label>
+            <input type="text" id="s-nom" placeholder="Diallo">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Téléphone *</label>
+            <input type="tel" id="s-tel" placeholder="+221 77 000 00 00">
+          </div>
+          <div class="form-group">
+            <label>Ville *</label>
+            <input type="text" id="s-ville" placeholder="Dakar">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Email *</label>
+          <input type="email" id="s-email" placeholder="aminata@email.com">
+        </div>
+        <div class="form-group">
+          <label>Mot de passe *</label>
+          <input type="password" id="s-password" placeholder="Minimum 8 caractères">
+        </div>
+
+        <!-- CONSENTEMENT CDP -->
+        <div class="consent-box">
+          <h4>Consentement & Protection des données (Loi n°2008-12)</h4>
+          <div class="consent-item">
+            <input type="checkbox" id="consent1">
+            <label for="consent1">J'accepte que mes données personnelles soient collectées et traitées par Takk-i pour la gestion de ma fiche médicale d'urgence. <a href="#" onclick="openCGU()">Voir les CGU</a></label>
+          </div>
+          <div class="consent-item">
+            <input type="checkbox" id="consent2">
+            <label for="consent2">Je comprends que ma fiche d'urgence sera accessible publiquement via le scan QR, conformément à mon choix de partage d'informations médicales.</label>
+          </div>
+          <div class="consent-item">
+            <input type="checkbox" id="consent3">
+            <label for="consent3">Je peux retirer mon consentement à tout moment en désactivant mon QR code depuis mon tableau de bord.</label>
+          </div>
+        </div>
+
+        <button class="btn-submit" onclick="handleSignup()">Créer ma fiche d'urgence →</button>
+        <p class="auth-msg" id="msg-signup"></p>
+      </div>
+
+      <!-- CONNEXION -->
+      <div id="form-login" style="display:none;">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="l-email" placeholder="aminata@email.com">
+        </div>
+        <div class="form-group">
+          <label>Mot de passe</label>
+          <input type="password" id="l-password" placeholder="Votre mot de passe">
+        </div>
+        <button class="btn-submit" onclick="handleLogin()">Se connecter →</button>
+        <p class="auth-msg" id="msg-login"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── DASHBOARD ── -->
+<div class="page" id="page-dashboard">
+  <div class="dashboard-page">
+    <nav class="dash-nav">
+      <div class="dash-nav-logo">Takk<span>-i</span></div>
+      <div class="dash-nav-right">
+        <span class="dash-nav-user" id="nav-user-name"></span>
+        <button class="btn-logout" onclick="handleLogout()">Déconnexion</button>
+      </div>
+    </nav>
+    <div class="dash-content">
+      <div class="dash-greeting" id="dash-greeting">Bonjour</div>
+      <p class="dash-sub">Votre fiche d'urgence est active et scannable</p>
+
+      <div class="dash-grid">
+        <!-- QR CODE -->
+        <div class="qr-card">
+          <div class="qr-status-dot" id="qr-status-label">QR Actif</div>
+          <div class="qr-code-wrap">
+            <img id="qr-canvas" style="width:160px;height:160px;border-radius:8px;">
+          </div>
+          <div class="qr-id" id="qr-id-display">TAKKI-XXXX</div>
+          <div class="qr-url" id="qr-url-display">takki.sn/u/XXXX</div>
+          <div class="qr-actions">
+            <button class="btn-qr download" onclick="downloadQR()">Télécharger</button>
+            <button class="btn-qr toggle-off" id="btn-toggle-qr" onclick="toggleQR()">Désactiver</button>
+          </div>
+        </div>
+
+        <!-- DROITE -->
+        <div class="dash-right">
+          <!-- Complétion -->
+          <div class="dash-card">
+            <div class="dash-card-title">Complétion du profil</div>
+            <div class="completion-bar-wrap">
+              <div class="completion-label"><span>Infos de base</span><span class="completion-pct">100%</span></div>
+              <div class="completion-bar"><div class="completion-fill" style="width:100%;background:var(--green)"></div></div>
+            </div>
+            <div class="completion-bar-wrap">
+              <div class="completion-label"><span>Groupe sanguin</span><span class="completion-pct" id="pct-blood">0%</span></div>
+              <div class="completion-bar"><div class="completion-fill" id="fill-blood" style="width:0%"></div></div>
+            </div>
+            <div class="completion-bar-wrap">
+              <div class="completion-label"><span>Allergies</span><span class="completion-pct" id="pct-allergy">0%</span></div>
+              <div class="completion-bar"><div class="completion-fill" id="fill-allergy" style="width:0%"></div></div>
+            </div>
+            <div class="completion-bar-wrap">
+              <div class="completion-label"><span>Contact d'urgence</span><span class="completion-pct" id="pct-contact">0%</span></div>
+              <div class="completion-bar"><div class="completion-fill" id="fill-contact" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Scans récents -->
+          <div class="dash-card">
+            <div class="dash-card-title">Historique des scans</div>
+            <div class="scan-list" id="scan-list">
+              <div style="font-size:13px;color:var(--muted);text-align:center;padding:16px 0;">Aucun scan pour le moment</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FICHE MÉDICALE -->
+      <div class="dash-card" style="margin-top:24px;">
+        <div class="dash-card-title">Ma fiche médicale d'urgence</div>
+        <div class="medical-grid">
+          <div class="med-field">
+            <label>Groupe sanguin</label>
+            <select id="m-blood">
+              <option value="">— Sélectionner —</option>
+              <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+            </select>
+          </div>
+          <div class="med-field">
+            <label>Maladies chroniques</label>
+            <input type="text" id="m-maladies" placeholder="Ex: Diabète type 2, Hypertension...">
+          </div>
+          <div class="med-field full">
+            <label>Allergies connues</label>
+            <input type="text" id="m-allergies" placeholder="Ex: Pénicilline, Arachides, Latex...">
+          </div>
+          <div class="med-field full">
+            <label>Traitements en cours</label>
+            <textarea id="m-traitements" placeholder="Ex: Metformine 500mg matin et soir..."></textarea>
+          </div>
+          <div class="med-field">
+            <label>Contact d'urgence — Nom</label>
+            <input type="text" id="m-contact-nom" placeholder="Ex: Ibrahima Diallo">
+          </div>
+          <div class="med-field">
+            <label>Contact d'urgence — Téléphone</label>
+            <input type="tel" id="m-contact-tel" placeholder="+221 77 000 00 00">
+          </div>
+          <div class="med-field full">
+            <label>Informations complémentaires</label>
+            <textarea id="m-notes" placeholder="Ex: Prothèse cardiaque, pacemaker, don d'organes..."></textarea>
+          </div>
+        </div>
+        <button class="btn-save" onclick="saveMedical()">Enregistrer la fiche →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── PAGE URGENCE PUBLIQUE ── -->
+<div class="page" id="page-urgence">
+  <div class="urgence-page">
+    <div class="urg-header">
+      <div class="urg-header-txt">FICHE D'URGENCE MÉDICALE</div>
+    </div>
+    <div class="urg-card">
+      <div class="urg-profile">
+        <div class="urg-avatar" id="urg-avatar">AB</div>
+        <div class="urg-name" id="urg-name">Aminata Diallo</div>
+        <div class="urg-id" id="urg-id-txt">TAKKI-4821</div>
+      </div>
+
+      <div class="urg-blood-block">
+        <div class="urg-blood-lbl">Groupe sanguin</div>
+        <div class="urg-blood-val" id="urg-blood">O+</div>
+      </div>
+
+      <div class="urg-section">
+        <div class="urg-section-title">Informations médicales</div>
+        <div class="urg-info-block">
+          <div class="urg-info-row">
+            <span class="urg-info-label">Allergies</span>
+            <span class="urg-info-val critical" id="urg-allergies">—</span>
+          </div>
+          <div class="urg-info-row">
+            <span class="urg-info-label">Maladies</span>
+            <span class="urg-info-val" id="urg-maladies">—</span>
+          </div>
+          <div class="urg-info-row">
+            <span class="urg-info-label">Traitements</span>
+            <span class="urg-info-val" id="urg-traitements">—</span>
+          </div>
+          <div class="urg-info-row">
+            <span class="urg-info-label">Notes</span>
+            <span class="urg-info-val" id="urg-notes">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="urg-section">
+        <div class="urg-section-title">Contacts d'urgence</div>
+        <div class="urg-contacts">
+          <a class="urg-contact-btn family" id="urg-contact-link" href="#">
+            <span class="urg-contact-icon">👤</span>
+            <div class="urg-contact-info">
+              <span class="urg-contact-name" id="urg-contact-nom">Contact famille</span>
+              <span class="urg-contact-num" id="urg-contact-tel">—</span>
+            </div>
+          </a>
+          <a class="urg-contact-btn samu" href="tel:15">
+            <span class="urg-contact-icon">🚑</span>
+            <div class="urg-contact-info">
+              <span class="urg-contact-name">SAMU</span>
+              <span class="urg-contact-num">Composer le 15</span>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <div class="urg-footer">
+        Propulsé par <span>Takk-i</span> · takki.sn<br>
+        Données protégées — Loi n°2008-12 Sénégal
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── PAGE FICHE INACTIVE ── -->
+<div class="page" id="page-inactive">
+  <div class="inactive-page">
+    <div class="inactive-icon">🔒</div>
+    <div class="inactive-title">Fiche temporairement désactivée</div>
+    <p class="inactive-sub">Le titulaire a suspendu l'accès à cette fiche.<br>Contactez le SAMU au 15 en cas d'urgence.</p>
+  </div>
+</div>
+
+<!-- ── MODAL CGU ── -->
+<div class="modal-overlay" id="modal-cgu">
+  <div class="modal-box">
+    <div class="modal-title">Conditions d'utilisation & Protection des données</div>
+    <div class="modal-body">
+      <h4>1. Responsable du traitement</h4>
+      <p>Takk-i (XIDMA PROD) est responsable du traitement de vos données personnelles, conformément à la loi n°2008-12 sur la protection des données personnelles au Sénégal.</p>
+      <h4>2. Données collectées</h4>
+      <p>Nous collectons vos informations d'identité (nom, prénom, téléphone, ville), votre email pour la connexion, et vos données médicales d'urgence (groupe sanguin, allergies, traitements, contacts).</p>
+      <h4>3. Finalité du traitement</h4>
+      <p>Vos données sont utilisées exclusivement pour générer votre fiche d'urgence médicale accessible via QR code, afin de faciliter les interventions des secouristes en cas d'accident.</p>
+      <h4>4. Données accessibles publiquement</h4>
+      <p>En activant votre QR code, vous acceptez que votre fiche d'urgence (nom, groupe sanguin, allergies, contact d'urgence) soit accessible à toute personne qui scanne votre code. Vous pouvez désactiver cet accès à tout moment.</p>
+      <h4>5. Sécurité des données</h4>
+      <p>Vos données sont hébergées sur infrastructure sécurisée (Supabase / AWS Frankfurt), chiffrées en transit (HTTPS) et au repos. Nous mettons en œuvre les meilleures pratiques de sécurité.</p>
+      <h4>6. Vos droits</h4>
+      <p>Vous disposez d'un droit d'accès, de rectification et de suppression de vos données. Pour exercer ces droits : contact@takki.sn</p>
+      <h4>7. Conformité CDP</h4>
+      <p>Takk-i est en cours de déclaration auprès de la Commission des Données Personnelles (CDP) du Sénégal.</p>
+    </div>
+    <button class="btn-modal-close" onclick="closeCGU()">Fermer</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── SUPABASE INIT ──────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://hpwnqyxiehxtpccblqhx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zrVcy-LydRIhi43VGp5GGg_1DGmHoGX';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false
+  }
+});
+
+let currentUser = null;
+let currentProfile = null;
+let qrActive = true;
+
+// ── ROUTER ────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// Vérifier si c'est une URL de fiche urgence  ?u=TAKKI-XXXX
+function checkUrgenceRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('u');
+  if (code) {
+    loadUrgencePage(code);
+    return true;
+  }
+  return false;
+}
+
+// ── AUTH ──────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'signup') || (i === 1 && tab === 'login'));
+  });
+  document.getElementById('form-signup').style.display = tab === 'signup' ? 'block' : 'none';
+  document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+}
+
+async function handleSignup() {
+  const prenom = document.getElementById('s-prenom').value.trim();
+  const nom = document.getElementById('s-nom').value.trim();
+  const tel = document.getElementById('s-tel').value.trim();
+  const ville = document.getElementById('s-ville').value.trim();
+  const email = document.getElementById('s-email').value.trim();
+  const password = document.getElementById('s-password').value;
+  const c1 = document.getElementById('consent1').checked;
+  const c2 = document.getElementById('consent2').checked;
+  const c3 = document.getElementById('consent3').checked;
+  const msg = document.getElementById('msg-signup');
+
+  if (!prenom || !nom || !tel || !ville || !email || !password) {
+    msg.textContent = 'Veuillez remplir tous les champs obligatoires.';
+    msg.className = 'auth-msg error'; return;
+  }
+  if (!c1 || !c2 || !c3) {
+    msg.textContent = 'Veuillez accepter toutes les conditions (loi n°2008-12).';
+    msg.className = 'auth-msg error'; return;
+  }
+  if (password.length < 8) {
+    msg.textContent = 'Le mot de passe doit contenir au moins 8 caractères.';
+    msg.className = 'auth-msg error'; return;
+  }
+
+  const btn = document.querySelector('#form-signup .btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = 'Création en cours...';
+  msg.textContent = '';
+
+  try {
+    // Générer identifiant TAKKI unique
+    const takkiId = 'TAKKI-' + Math.random().toString(36).substr(2, 4).toUpperCase();
+
+    // Créer compte auth Supabase
+    const { data: authData, error: authError } = await sb.auth.signUp({
+      email, password,
+      options: { data: { prenom, nom, tel, ville, takki_id: takkiId } }
+    });
+
+    if (authError) throw authError;
+
+    // Créer profil en base
+    const { error: profileError } = await sb.from('profiles').insert({
+      id: authData.user.id,
+      prenom, nom, tel, ville, email,
+      takki_id: takkiId,
+      qr_active: true,
+      consent_date: new Date().toISOString(),
+    });
+
+    if (profileError) throw profileError;
+
+    msg.textContent = 'Compte créé ! Vérifiez votre email pour confirmer.';
+    msg.className = 'auth-msg success';
+    showToast('Compte créé avec succès !', 'success');
+
+    // Auto-login après création
+    setTimeout(() => handleLogin(email, password), 1500);
+
+  } catch (err) {
+    console.error(err);
+    let errMsg = err.message || 'Erreur de connexion. Vérifiez votre connexion internet.';
+    if (errMsg.includes('fetch')) errMsg = 'Erreur réseau. Vérifiez votre connexion internet.';
+    if (errMsg.includes('already')) errMsg = 'Cet email est déjà utilisé. Connectez-vous.';
+    msg.textContent = errMsg;
+    msg.className = 'auth-msg error';
+    btn.disabled = false;
+    btn.textContent = 'Créer ma fiche d\'urgence →';
+  }
+}
+
+async function handleLogin(emailOverride, passwordOverride) {
+  const email = emailOverride || document.getElementById('l-email').value.trim();
+  const password = passwordOverride || document.getElementById('l-password').value;
+  const msg = document.getElementById('msg-login');
+
+  if (!emailOverride) {
+    if (!email || !password) {
+      msg.textContent = 'Email et mot de passe requis.';
+      msg.className = 'auth-msg error'; return;
+    }
+    const btn = document.querySelector('#form-login .btn-submit');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loader"></span>';
+  }
+
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    currentUser = data.user;
+    await loadDashboard();
+  } catch (err) {
+    if (msg) {
+      msg.textContent = err.message || 'Identifiants incorrects.';
+      msg.className = 'auth-msg error';
+      const btn = document.querySelector('#form-login .btn-submit');
+      if (btn) { btn.disabled = false; btn.textContent = 'Se connecter →'; }
+    }
+  }
+}
+
+async function handleLogout() {
+  await sb.auth.signOut();
+  currentUser = null; currentProfile = null;
+  showPage('auth');
+  showToast('Déconnecté avec succès', 'success');
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────
+async function loadDashboard() {
+  showPage('dashboard');
+
+  // Charger profil
+  const { data: profile, error } = await sb.from('profiles')
+    .select('*').eq('id', currentUser.id).single();
+
+  if (error || !profile) {
+    showToast('Erreur chargement du profil', 'error'); return;
+  }
+
+  currentProfile = profile;
+  qrActive = profile.qr_active;
+
+  // Affichage
+  document.getElementById('dash-greeting').textContent = `Bonjour, ${profile.prenom} !`;
+  document.getElementById('nav-user-name').textContent = `${profile.prenom} ${profile.nom}`;
+  document.getElementById('qr-id-display').textContent = profile.takki_id;
+  document.getElementById('qr-url-display').textContent = `takki.sn/?u=${profile.takki_id}`;
+
+  // Générer QR code
+  const qrUrl = `${window.location.origin}${window.location.pathname}?u=${profile.takki_id}`;
+  QRCode.toDataURL(qrUrl, { width: 160, margin: 1, color: { dark: "#0B1F3A", light: "#FFFFFF" } }, function(err, url) { if (!err) document.getElementById("qr-canvas").src = url; });
+    width: 160, margin: 1,
+    color: { dark: '#0B1F3A', light: '#FFFFFF' }
+  });
+
+  // Statut QR
+  updateQRStatusUI();
+
+  // Charger données médicales
+  if (profile.blood) document.getElementById('m-blood').value = profile.blood;
+  if (profile.allergies) document.getElementById('m-allergies').value = profile.allergies;
+  if (profile.maladies) document.getElementById('m-maladies').value = profile.maladies;
+  if (profile.traitements) document.getElementById('m-traitements').value = profile.traitements;
+  if (profile.contact_nom) document.getElementById('m-contact-nom').value = profile.contact_nom;
+  if (profile.contact_tel) document.getElementById('m-contact-tel').value = profile.contact_tel;
+  if (profile.notes) document.getElementById('m-notes').value = profile.notes;
+
+  // Mise à jour barres complétion
+  updateCompletion(profile);
+
+  // Scans (simulés pour MVP)
+  renderScans();
+}
+
+function updateQRStatusUI() {
+  const label = document.getElementById('qr-status-label');
+  const btn = document.getElementById('btn-toggle-qr');
+  if (qrActive) {
+    label.textContent = 'QR Actif';
+    label.style.color = 'var(--green)';
+    btn.textContent = 'Désactiver';
+    btn.className = 'btn-qr toggle-off';
+  } else {
+    label.textContent = 'QR Inactif';
+    label.style.color = 'var(--red)';
+    btn.textContent = 'Réactiver';
+    btn.className = 'btn-qr toggle-on';
+  }
+}
+
+async function toggleQR() {
+  qrActive = !qrActive;
+  await sb.from('profiles').update({ qr_active: qrActive }).eq('id', currentUser.id);
+  updateQRStatusUI();
+  showToast(qrActive ? 'QR code réactivé' : 'QR code désactivé', qrActive ? 'success' : 'error');
+}
+
+function downloadQR() {
+  const canvas = document.getElementById('qr-canvas');
+  const link = document.createElement('a');
+  link.download = `takki-${currentProfile.takki_id}.png`;
+  link.href = canvas.src;
+  link.click();
+  showToast('QR code téléchargé !', 'success');
+}
+
+async function saveMedical() {
+  const blood = document.getElementById('m-blood').value;
+  const allergies = document.getElementById('m-allergies').value.trim();
+  const maladies = document.getElementById('m-maladies').value.trim();
+  const traitements = document.getElementById('m-traitements').value.trim();
+  const contact_nom = document.getElementById('m-contact-nom').value.trim();
+  const contact_tel = document.getElementById('m-contact-tel').value.trim();
+  const notes = document.getElementById('m-notes').value.trim();
+
+  const { error } = await sb.from('profiles').update({
+    blood, allergies, maladies, traitements, contact_nom, contact_tel, notes
+  }).eq('id', currentUser.id);
+
+  if (error) { showToast('Erreur lors de la sauvegarde', 'error'); return; }
+
+  // Mettre à jour profil local
+  Object.assign(currentProfile, { blood, allergies, maladies, traitements, contact_nom, contact_tel, notes });
+  updateCompletion(currentProfile);
+  showToast('Fiche médicale enregistrée !', 'success');
+}
+
+function updateCompletion(profile) {
+  const setBar = (id, fillId, val) => {
+    document.getElementById(id).textContent = val ? '100%' : '0%';
+    document.getElementById(fillId).style.width = val ? '100%' : '0%';
+    document.getElementById(fillId).style.background = val ? 'var(--green)' : 'var(--border)';
+  };
+  setBar('pct-blood', 'fill-blood', profile.blood);
+  setBar('pct-allergy', 'fill-allergy', profile.allergies);
+  setBar('pct-contact', 'fill-contact', profile.contact_nom && profile.contact_tel);
+}
+
+function renderScans() {
+  // Pour le MVP, on montre des exemples — un vrai historique nécessite une table scans
+  const list = document.getElementById('scan-list');
+  list.innerHTML = `
+    <div class="scan-item-row">
+      <div class="scan-dot-type pub"></div>
+      <div class="scan-info-txt">
+        <strong>Scan anonyme</strong>
+        <span>Dakar · il y a quelques instants</span>
+      </div>
+      <span class="scan-badge pub">Public</span>
+    </div>`;
+}
+
+// ── PAGE URGENCE PUBLIQUE ─────────────────────────────────────────────
+async function loadUrgencePage(takkiId) {
+  // Enregistrer le scan
+  try {
+    const { data: profile, error } = await sb.from('profiles')
+      .select('*').eq('takki_id', takkiId).single();
+
+    if (error || !profile) {
+      showPage('inactive'); return;
+    }
+
+    if (!profile.qr_active) {
+      showPage('inactive'); return;
+    }
+
+    // Remplir la page urgence
+    const initiales = (profile.prenom[0] + (profile.nom[0] || '')).toUpperCase();
+    document.getElementById('urg-avatar').textContent = initiales;
+    document.getElementById('urg-name').textContent = `${profile.prenom} ${profile.nom}`;
+    document.getElementById('urg-id-txt').textContent = profile.takki_id;
+    document.getElementById('urg-blood').textContent = profile.blood || '—';
+    document.getElementById('urg-allergies').textContent = profile.allergies || '—';
+    document.getElementById('urg-maladies').textContent = profile.maladies || '—';
+    document.getElementById('urg-traitements').textContent = profile.traitements || '—';
+    document.getElementById('urg-notes').textContent = profile.notes || '—';
+    document.getElementById('urg-contact-nom').textContent = profile.contact_nom || 'Contact famille';
+    document.getElementById('urg-contact-tel').textContent = profile.contact_tel || '—';
+    if (profile.contact_tel) {
+      document.getElementById('urg-contact-link').href = `tel:${profile.contact_tel}`;
+    }
+
+    showPage('urgence');
+
+    // Incrémenter compteur de scans
+    await sb.from('profiles').update({
+      scan_count: (profile.scan_count || 0) + 1,
+      last_scan: new Date().toISOString()
+    }).eq('takki_id', takkiId);
+
+  } catch (err) {
+    console.error(err);
+    showPage('inactive');
+  }
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function openCGU() { document.getElementById('modal-cgu').classList.add('open'); }
+function closeCGU() { document.getElementById('modal-cgu').classList.remove('open'); }
+
+// ── INIT ──────────────────────────────────────────────────────────────
+async function init() {
+  // Vérifier route urgence en premier
+  if (checkUrgenceRoute()) return;
+
+  // Vérifier session existante
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    await loadDashboard();
+  } else {
+    showPage('auth');
+  }
+}
+
+// Écouter changements auth
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT') showPage('auth');
+});
+
+init();
+</script>
+</body>
+</html>
